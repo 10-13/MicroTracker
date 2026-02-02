@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MicroTracker.Views.StatsPage"
+             xmlns:vm="clr-namespace:MicroTracker.ViewModels"
+             BackgroundColor="{StaticResource BackgroundDark}"
+             Title="Статистика">
+
+    <Grid RowDefinitions="Auto, *">
+
+        <!-- Верхнее меню (Вкладки) -->
+        <Grid ColumnDefinitions="*,*,*" Padding="10,10" BackgroundColor="#111">
+            <Button Text="Прогресс" 
+                    Command="{Binding SwitchTabCommand}" 
+                    CommandParameter="Progress"
+                    TextColor="White"
+                    BackgroundColor="{Binding ProgressTabColor}"
+                    FontSize="12" Margin="2"/>
+
+            <Button Grid.Column="1" Text="История" 
+                    Command="{Binding SwitchTabCommand}" 
+                    CommandParameter="History"
+                    TextColor="White"
+                    BackgroundColor="{Binding HistoryTabColor}"
+                    FontSize="12" Margin="2"/>
+
+            <Button Grid.Column="2" Text="Время" 
+                    Command="{Binding SwitchTabCommand}" 
+                    CommandParameter="Time"
+                    TextColor="White"
+                    BackgroundColor="{Binding TimeTabColor}"
+                    FontSize="12" Margin="2"/>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <Grid Padding="20">
+
+                <!-- РАЗДЕЛ 1: ПРОГРЕСС -->
+                <VerticalStackLayout IsVisible="{Binding IsProgressVisible}" Spacing="20">
+                    <Label Text="Эффективность сегодня" TextColor="{StaticResource Secondary}" FontSize="18"/>
+
+                    <Border Stroke="{StaticResource Secondary}" StrokeThickness="2" BackgroundColor="Transparent" Padding="20" HorizontalOptions="Center">
+                        <VerticalStackLayout>
+                            <Label Text="{Binding EfficiencyText}" 
+                                   TextColor="White" FontSize="60" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+                            <Label Text="{Binding EfficiencyDescription}" 
+                                   TextColor="Gray" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="Список задач" TextColor="{StaticResource Secondary}" FontSize="18" Margin="0,10,0,0"/>
+                    <CollectionView ItemsSource="{Binding TodayTasks}">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <!-- Добавляем GestureRecognizers к Border -->
+                                <Border Stroke="{StaticResource Primary}" 
+                    BackgroundColor="Transparent" 
+                    Padding="15" 
+                    Margin="0,5">
+
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer 
+                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:StatsViewModel}}, Path=SelectTaskCommand}"
+                        CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+
+                                    <Grid ColumnDefinitions="*, Auto">
+                                        <Label Text="{Binding Title}" TextColor="White" VerticalOptions="Center"/>
+                                        <Label Grid.Column="1" TextColor="White">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="{Binding Current}" FontAttributes="Bold" TextColor="{StaticResource Secondary}"/>
+                                                    <Span Text=" / " TextColor="Gray"/>
+                                                    <Span Text="{Binding Target}" TextColor="Gray"/>
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+
+
+                <!-- РАЗДЕЛ 2: ИСТОРИЯ -->
+                <VerticalStackLayout IsVisible="{Binding IsHistoryVisible}" Spacing="25">
+
+                    <!-- Последние 7 дней -->
+                    <Label Text="Последние 7 дней" TextColor="{StaticResource Secondary}" FontSize="18"/>
+                    <CollectionView ItemsSource="{Binding Last7DaysChart}" HeightRequest="200" SelectionMode="None">
+                        <CollectionView.ItemsLayout>
+                            <GridItemsLayout Orientation="Vertical" Span="7" HorizontalItemSpacing="10"/>
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <VerticalStackLayout VerticalOptions="End" Spacing="5">
+                                    <Label Text="{Binding ValueLabel}" FontSize="10" TextColor="Gray" HorizontalOptions="Center"/>
+                                    <BoxView Color="{Binding Color}" HeightRequest="{Binding HeightRequest}" WidthRequest="20" CornerRadius="4"/>
+                                    <Label Text="{Binding Label}" FontSize="12" TextColor="White" HorizontalOptions="Center"/>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <!-- Последние 4 недели -->
+                    <Label Text="Последние 4 недели (среднее)" TextColor="{StaticResource Secondary}" FontSize="18"/>
+                    <CollectionView ItemsSource="{Binding Last4WeeksChart}" HeightRequest="200" SelectionMode="None">
+                        <CollectionView.ItemsLayout>
+                            <GridItemsLayout Orientation="Vertical" Span="4" HorizontalItemSpacing="20"/>
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <VerticalStackLayout VerticalOptions="End" Spacing="5">
+                                    <Label Text="{Binding ValueLabel}" FontSize="10" TextColor="Gray" HorizontalOptions="Center"/>
+                                    <BoxView Color="{Binding Color}" HeightRequest="{Binding HeightRequest}" WidthRequest="40" CornerRadius="4"/>
+                                    <Label Text="{Binding Label}" FontSize="12" TextColor="White" HorizontalOptions="Center"/>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+
+
+                <!-- РАЗДЕЛ 3: ВРЕМЯ (СЕТКА 6x4) -->
+                <VerticalStackLayout IsVisible="{Binding IsTimeVisible}" Spacing="25">
+
+                    <!-- Шаблон для сетки -->
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Сегодня" TextColor="{StaticResource Secondary}" FontSize="16"/>
+                        <CollectionView ItemsSource="{Binding HoursToday}" HeightRequest="200" SelectionMode="None">
+                            <CollectionView.ItemsLayout>
+                                <GridItemsLayout Orientation="Vertical" Span="6" VerticalItemSpacing="8" HorizontalItemSpacing="8"/>
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <BoxView Color="{Binding Color}" 
+                                             HeightRequest="40" 
+                                             WidthRequest="40" 
+                                             CornerRadius="6"
+                                             HorizontalOptions="Center"
+                                             VerticalOptions="Center"/>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="За неделю" TextColor="{StaticResource Secondary}" FontSize="16"/>
+                        <CollectionView ItemsSource="{Binding HoursWeek}" HeightRequest="200" SelectionMode="None">
+                            <CollectionView.ItemsLayout>
+                                <GridItemsLayout Orientation="Vertical" Span="6" VerticalItemSpacing="8" HorizontalItemSpacing="8"/>
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <BoxView Color="{Binding Color}" 
+                                             HeightRequest="40" 
+                                             WidthRequest="40" 
+                                             CornerRadius="6"
+                                             HorizontalOptions="Center"
+                                             VerticalOptions="Center"/>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="За месяц" TextColor="{StaticResource Secondary}" FontSize="16"/>
+                        <CollectionView ItemsSource="{Binding HoursMonth}" HeightRequest="200" SelectionMode="None">
+                            <CollectionView.ItemsLayout>
+                                <GridItemsLayout Orientation="Vertical" Span="6" VerticalItemSpacing="8" HorizontalItemSpacing="8"/>
+                            </CollectionView.ItemsLayout>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <BoxView Color="{Binding Color}" 
+                                             HeightRequest="40" 
+                                             WidthRequest="40" 
+                                             CornerRadius="6"
+                                             HorizontalOptions="Center"
+                                             VerticalOptions="Center"/>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+            </Grid>
+        </ScrollView>
+    </Grid>
+</ContentPage>

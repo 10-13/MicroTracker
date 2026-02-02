@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="MicroTracker.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:MicroTracker.Views">
+
+    <TabBar>
+        <Tab Title="Главная">
+            <ShellContent Route="MainPage" ContentTemplate="{DataTemplate views:MainPage}" />
+        </Tab>
+        <Tab Title="Статистика">
+            <ShellContent ContentTemplate="{DataTemplate views:StatsPage}" />
+        </Tab>
+        <Tab Title="Задачи">
+            <ShellContent ContentTemplate="{DataTemplate views:TasksPage}" />
+        </Tab>
+        <Tab Title="Параметры">
+            <ShellContent ContentTemplate="{DataTemplate views:SettingsPage}" />
+        </Tab>
+    </TabBar>
+</Shell>

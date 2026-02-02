@@ -1,0 +1,17 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MicroTracker.Views.SettingsPage"
+             xmlns:vm="clr-namespace:MicroTracker.ViewModels"
+             BackgroundColor="{StaticResource BackgroundDark}"
+             Title="Параметры">
+
+    <VerticalStackLayout Padding="20" Spacing="20" VerticalOptions="Center">
+        <Button Text="Экспортировать в загрузки" Command="{Binding ExportToDownloadsCommand}" BackgroundColor="#333"/>
+        <Button Text="Импортровать из файла" Command="{Binding ImportFromFileCommand}" BackgroundColor="#333"/>
+        <Button Text="Сохранить в буффер" Command="{Binding StoreToBufferCommand}" BackgroundColor="#333"/>
+        <Button Text="Загрузить из буффера" Command="{Binding LoadFromBufferCommand}" BackgroundColor="#333"/>
+        <Button Text="Обновить цели" Command="{Binding UpdateTargetsCommand}" BackgroundColor="#333"/>
+        <Button Text="Очистить удаленные" Command="{Binding CleanDataCommand}" BackgroundColor="#333"/>
+        <Button Text="Выключить и выйти" Command="{Binding StopServiceCommand}" BackgroundColor="DarkRed"/>
+    </VerticalStackLayout>
+</ContentPage>

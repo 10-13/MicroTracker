@@ -1,0 +1,37 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MicroTracker.ViewModels"
+             x:Class="MicroTracker.Views.MainPage"
+             BackgroundColor="{StaticResource BackgroundDark}"
+             Title="MicroTracker">
+    <Grid>
+        <!-- Фоновая картинка -->
+        <Image Source="{Binding ImagePath}" Aspect="AspectFill" Opacity="0.5"/>
+       
+        <!-- Градиент затемнения -->
+        <BoxView Color="Black" Opacity="0.7"/>
+        <VerticalStackLayout VerticalOptions="Center" Spacing="30" Padding="20">
+
+            <Label Text="{Binding TaskTitle}"
+               TextColor="{StaticResource TextWhite}"
+               FontSize="40"
+               FontAttributes="Bold"
+               HorizontalTextAlignment="Center"/>
+            <Label Text="{Binding ProgressText}"
+               TextColor="{StaticResource Secondary}"
+               FontSize="30"
+               HorizontalTextAlignment="Center"/>
+            <Button Text="+"
+                Command="{Binding PerformTaskCommand}"
+                WidthRequest="120"
+                HeightRequest="120"
+                CornerRadius="60"
+                FontSize="60"
+                BackgroundColor="{StaticResource Primary}"
+                TextColor="{StaticResource TextWhite}"
+                FontAttributes="Bold"
+                HorizontalOptions="Center"
+                IsEnabled="{Binding HasActiveTask}"/>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

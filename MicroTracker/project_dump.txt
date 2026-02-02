@@ -1,0 +1,1536 @@
+
+==============================================================================
+// FILE: App.xaml
+==============================================================================
+﻿<?xml version = "1.0" encoding = "UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:MicroTracker"
+             x:Class="MicroTracker.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
+
+
+
+==============================================================================
+// FILE: App.xaml.cs
+==============================================================================
+using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Maui.Core;  // ��� Preferences, ���� �����
+
+namespace MicroTracker;
+public partial class App : Application
+{
+    public App(MicroTracker.Services.DatabaseService db)  // �������� � DI � MauiProgram: builder.Services.AddSingleton<App>();
+    {
+        Static.ExceptionHandling.RunWrapped(InitializeComponent);
+        MainPage = new AppShell();
+        db.InitAsync();  // ������������� �� ��� �������
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        WeakReferenceMessenger.Default.Send<string, string>("Refresh", "Refresh");
+    }
+}
+
+
+==============================================================================
+// FILE: AppShell.xaml
+==============================================================================
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="MicroTracker.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:MicroTracker.Views">
+
+    <TabBar>
+        <Tab Title="Главная"> <!-- Добавь иконки в Resources/Images -->
+            <ShellContent ContentTemplate="{DataTemplate views:MainPage}" />
+        </Tab>
+        <Tab Title="Статистика">
+            <ShellContent ContentTemplate="{DataTemplate views:StatsPage}" />
+        </Tab>
+        <Tab Title="Задачи">
+            <ShellContent ContentTemplate="{DataTemplate views:TasksPage}" />
+        </Tab>
+        <Tab Title="Параметры">
+            <ShellContent ContentTemplate="{DataTemplate views:SettingsPage}" />
+        </Tab>
+    </TabBar>
+</Shell>
+
+
+
+==============================================================================
+// FILE: AppShell.xaml.cs
+==============================================================================
+﻿namespace MicroTracker
+{
+    public partial class AppShell : Shell
+    {
+        public AppShell()
+        {
+            InitializeComponent();
+        }
+    }
+}
+
+
+
+==============================================================================
+// FILE: MainPage.xaml
+==============================================================================
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MicroTracker.MainPage">
+
+    <ScrollView>
+        <VerticalStackLayout
+            Padding="30,0"
+            Spacing="25">
+            <Image
+                Source="dotnet_bot.png"
+                HeightRequest="185"
+                Aspect="AspectFit"
+                SemanticProperties.Description="dot net bot in a hovercraft number nine" />
+
+            <Label
+                Text="Hello, World!"
+                Style="{StaticResource Headline}"
+                SemanticProperties.HeadingLevel="Level1" />
+
+            <Label
+                Text="Welcome to &#10;.NET Multi-platform App UI"
+                Style="{StaticResource SubHeadline}"
+                SemanticProperties.HeadingLevel="Level2"
+                SemanticProperties.Description="Welcome to dot net Multi platform App U I" />
+
+            <Button
+                x:Name="CounterBtn"
+                Text="Click me" 
+                SemanticProperties.Hint="Counts the number of times you click"
+                Clicked="OnCounterClicked"
+                HorizontalOptions="Fill" />
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>
+
+
+
+==============================================================================
+// FILE: MainPage.xaml.cs
+==============================================================================
+﻿namespace MicroTracker
+{
+    public partial class MainPage : ContentPage
+    {
+        int count = 0;
+
+        public MainPage()
+        {
+            InitializeComponent();
+        }
+
+        private void OnCounterClicked(object sender, EventArgs e)
+        {
+            count++;
+
+            if (count == 1)
+                CounterBtn.Text = $"Clicked {count} time";
+            else
+                CounterBtn.Text = $"Clicked {count} times";
+
+            SemanticScreenReader.Announce(CounterBtn.Text);
+        }
+    }
+
+}
+
+
+
+==============================================================================
+// FILE: MauiProgram.cs
+==============================================================================
+using CommunityToolkit.Maui;
+using MicroTracker.Services;
+using MicroTracker.ViewModels;
+using MicroTracker.Views;
+namespace MicroTracker;
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseMauiCommunityToolkit() // Обязательно
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+            });
+        // Services
+        builder.Services.AddSingleton<DatabaseService>();
+        builder.Services.AddSingleton<App>();
+        builder.Services.AddSingleton<INotificationManager, Platforms.Android.NotificationManagerImplementation>();
+        // ViewModels & Pages
+        builder.Services.AddTransient<MainViewModel>();
+        builder.Services.AddTransient<MainPage>();
+        builder.Services.AddTransient<StatsViewModel>();
+        builder.Services.AddTransient<StatsPage>();
+        builder.Services.AddTransient<TasksViewModel>();
+        builder.Services.AddTransient<TasksPage>();
+        builder.Services.AddTransient<SettingsViewModel>();
+        builder.Services.AddTransient<SettingsPage>();
+        return builder.Build();
+    }
+}
+
+
+
+==============================================================================
+// FILE: Models/ChartBar.cs
+==============================================================================
+namespace MicroTracker.Models;
+public class ChartBar
+{
+    public string Label { get; set; }
+    public double Value { get; set; }
+    public double HeightRequest { get; set; } // Для UI
+    public Color Color { get; set; }
+}
+
+
+
+==============================================================================
+// FILE: Models/DailyProgress.cs
+==============================================================================
+using SQLite;
+
+namespace MicroTracker.Models;
+public class DailyProgress
+{
+    [PrimaryKey, AutoIncrement]
+    public int Id { get; set; }
+    public Guid TaskId { get; set; }
+    public int CurrentCount { get; set; }
+    public int TargetForToday { get; set; }
+    public string DateStr { get; set; }  // 'yyyy-MM-dd'
+}
+
+
+==============================================================================
+// FILE: Models/TaskItem.cs
+==============================================================================
+using SQLite;
+namespace MicroTracker.Models;
+public class TaskItem
+{
+    [PrimaryKey]
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; }
+    public int DailyTarget { get; set; }
+    public string ImagePath { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+
+
+==============================================================================
+// FILE: Models/TimeHistory.cs
+==============================================================================
+using SQLite;
+namespace MicroTracker.Models;
+public class TimeHistory
+{
+    [PrimaryKey]
+    public string DateKey { get; set; } // yyyy-MM-dd
+    public string HourlyDataJson { get; set; } // JSON int[24]
+}
+
+
+
+==============================================================================
+// FILE: Models/TodayTaskProgress.cs
+==============================================================================
+﻿namespace MicroTracker.Models;
+public class TodayTaskProgress
+{
+    public Guid TaskId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public int Current { get; set; }
+    public int Target { get; set; }
+}
+
+
+==============================================================================
+// FILE: Resources/Styles/Colors.xaml
+==============================================================================
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    <Color x:Key="Primary">#004d00</Color>
+    <Color x:Key="Secondary">#008000</Color>
+    <Color x:Key="BackgroundDark">#000000</Color>
+    <Color x:Key="TextWhite">#FFFFFF</Color>
+    <Color x:Key="Gray400">#909090</Color>
+</ResourceDictionary>
+
+
+==============================================================================
+// FILE: Resources/Styles/Styles.xaml
+==============================================================================
+﻿<?xml version="1.0" encoding="UTF-8" ?>
+<?xaml-comp compile="true" ?>
+<ResourceDictionary 
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <Style TargetType="ActivityIndicator">
+        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+    </Style>
+
+    <Style TargetType="IndicatorView">
+        <Setter Property="IndicatorColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}"/>
+        <Setter Property="SelectedIndicatorColor" Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource Gray100}}"/>
+    </Style>
+
+    <Style TargetType="Border">
+        <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
+        <Setter Property="StrokeShape" Value="Rectangle"/>
+        <Setter Property="StrokeThickness" Value="1"/>
+    </Style>
+
+    <Style TargetType="BoxView">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource Gray200}}" />
+    </Style>
+
+    <Style TargetType="Button">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PrimaryDarkText}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+        <Setter Property="FontFamily" Value="OpenSansRegular"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="BorderWidth" Value="0"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="14,10"/>
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource Gray200}}" />
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver" />
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="CheckBox">
+        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="DatePicker">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="FontFamily" Value="OpenSansRegular"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Editor">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="FontFamily" Value="OpenSansRegular"/>
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Entry">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="FontFamily" Value="OpenSansRegular"/>
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Frame">
+        <Setter Property="HasShadow" Value="False" />
+        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray950}}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Black}}" />
+    </Style>
+
+    <Style TargetType="ImageButton">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="BorderColor" Value="Transparent"/>
+        <Setter Property="BorderWidth" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="Opacity" Value="0.5" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver" />
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Label">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="FontFamily" Value="OpenSansRegular" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Span">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+    </Style>
+
+    <Style TargetType="Label" x:Key="Headline">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MidnightBlue}, Dark={StaticResource White}}" />
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="HorizontalOptions" Value="Center" />
+        <Setter Property="HorizontalTextAlignment" Value="Center" />
+    </Style>
+
+    <Style TargetType="Label" x:Key="SubHeadline">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MidnightBlue}, Dark={StaticResource White}}" />
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="HorizontalOptions" Value="Center" />
+        <Setter Property="HorizontalTextAlignment" Value="Center" />
+    </Style>
+
+    <Style TargetType="ListView">
+        <Setter Property="SeparatorColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
+        <Setter Property="RefreshControlColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource Gray200}}" />
+    </Style>
+
+    <Style TargetType="Picker">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+        <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource Gray200}}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="FontFamily" Value="OpenSansRegular"/>
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                            <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ProgressBar">
+        <Setter Property="ProgressColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="ProgressColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="RadioButton">
+        <Setter Property="BackgroundColor" Value="Transparent"/>
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+        <Setter Property="FontFamily" Value="OpenSansRegular"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="RefreshView">
+        <Setter Property="RefreshColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource Gray200}}" />
+    </Style>
+
+    <Style TargetType="SearchBar">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}" />
+        <Setter Property="CancelButtonColor" Value="{StaticResource Gray500}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="FontFamily" Value="OpenSansRegular" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="SearchHandler">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="FontFamily" Value="OpenSansRegular" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Shadow">
+        <Setter Property="Radius" Value="15" />
+        <Setter Property="Opacity" Value="0.5" />
+        <Setter Property="Brush" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource White}}" />
+        <Setter Property="Offset" Value="10,10" />
+    </Style>
+
+    <Style TargetType="Slider">
+        <Setter Property="MinimumTrackColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+        <Setter Property="MaximumTrackColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}" />
+        <Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="MinimumTrackColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"/>
+                            <Setter Property="MaximumTrackColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"/>
+                            <Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="SwipeItem">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Black}}" />
+    </Style>
+
+    <Style TargetType="Switch">
+        <Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+        <Setter Property="ThumbColor" Value="{StaticResource White}" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                            <Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="On">
+                        <VisualState.Setters>
+                            <Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Gray200}}" />
+                            <Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Off">
+                        <VisualState.Setters>
+                            <Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource Gray500}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style TargetType="TimePicker">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+        <Setter Property="BackgroundColor" Value="Transparent"/>
+        <Setter Property="FontFamily" Value="OpenSansRegular"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="MinimumHeightRequest" Value="44"/>
+        <Setter Property="MinimumWidthRequest" Value="44"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+  
+    <!--
+    <Style TargetType="TitleBar">
+        <Setter Property="MinimumHeightRequest" Value="32"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="TitleActiveStates">
+                    <VisualState x:Name="TitleBarTitleActive">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="Transparent" />
+                            <Setter Property="ForegroundColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="TitleBarTitleInactive">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Black}}" />
+                            <Setter Property="ForegroundColor" Value="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource Gray500}}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+    -->
+
+    <Style TargetType="Page" ApplyToDerivedTypes="True">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource OffBlack}}" />
+    </Style>
+
+    <Style TargetType="Shell" ApplyToDerivedTypes="True">
+        <Setter Property="Shell.BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource OffBlack}}" />
+        <Setter Property="Shell.ForegroundColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource SecondaryDarkText}}" />
+        <Setter Property="Shell.TitleColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource SecondaryDarkText}}" />
+        <Setter Property="Shell.DisabledColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray950}}" />
+        <Setter Property="Shell.UnselectedColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray200}}" />
+        <Setter Property="Shell.NavBarHasShadow" Value="False" />
+        <Setter Property="Shell.TabBarBackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Black}}" />
+        <Setter Property="Shell.TabBarForegroundColor" Value="{AppThemeBinding Light={StaticResource Magenta}, Dark={StaticResource White}}" />
+        <Setter Property="Shell.TabBarTitleColor" Value="{AppThemeBinding Light={StaticResource Magenta}, Dark={StaticResource White}}" />
+        <Setter Property="Shell.TabBarUnselectedColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource Gray200}}" />
+    </Style>
+
+    <Style TargetType="NavigationPage">
+        <Setter Property="BarBackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource OffBlack}}" />
+        <Setter Property="BarTextColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource White}}" />
+        <Setter Property="IconColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource White}}" />
+    </Style>
+
+    <Style TargetType="TabbedPage">
+        <Setter Property="BarBackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray950}}" />
+        <Setter Property="BarTextColor" Value="{AppThemeBinding Light={StaticResource Magenta}, Dark={StaticResource White}}" />
+        <Setter Property="UnselectedTabColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray950}}" />
+        <Setter Property="SelectedTabColor" Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource Gray200}}" />
+    </Style>
+
+</ResourceDictionary>
+
+
+
+==============================================================================
+// FILE: Services/DatabaseService.cs
+==============================================================================
+using SQLite;
+using MicroTracker.Models;
+using System.Text.Json;
+using CommunityToolkit.Maui.Storage;  // Для Preferences
+
+namespace MicroTracker.Services;
+public class DatabaseService
+{
+    private SQLiteAsyncConnection _db;
+    private const string DbName = "microtracker_v1.db3";
+    private bool _initialized;
+    private const string LastResetKey = "LastResetDate";
+
+    public DatabaseService()
+    {
+        var path = Path.Combine(FileSystem.AppDataDirectory, DbName);
+        _db = new SQLiteAsyncConnection(path);
+    }
+
+    public async Task InitAsync()
+    {
+        if (_initialized) return;
+        _initialized = true;
+
+        await _db.CreateTableAsync<TaskItem>();
+        await _db.CreateTableAsync<DailyProgress>();
+        await _db.CreateTableAsync<TimeHistory>();
+
+        await _db.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS UQ_TaskDate ON DailyProgress(TaskId, DateStr)");
+
+        await CheckAndResetDay();
+    }
+
+    public async Task CheckAndResetDay()
+    {
+        var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+        var lastReset = Preferences.Get(LastResetKey, string.Empty);
+
+        if (lastReset == todayStr) return;  // Скип, если уже выполнялось сегодня
+
+        var activeTasks = await GetActiveTasksAsync();
+        if (!activeTasks.Any()) return;
+
+        var existingToday = await _db.QueryAsync<DailyProgress>("SELECT * FROM DailyProgress WHERE DateStr = ?", todayStr);
+        var existingIds = existingToday.Select(p => p.TaskId).ToHashSet();
+
+        var toInsert = activeTasks
+            .Where(t => !existingIds.Contains(t.Id))
+            .Select(t => new DailyProgress
+            {
+                TaskId = t.Id,
+                TargetForToday = t.DailyTarget,
+                DateStr = todayStr,
+                CurrentCount = 0
+            }).ToList();
+
+        if (toInsert.Any()) await _db.InsertAllAsync(toInsert);
+
+        Preferences.Set(LastResetKey, todayStr);  // Обновляем дату последнего ресета
+    }
+
+    public async Task<DailyProgress> GetRandomTaskAsync()
+    {
+        await InitAsync();
+        var all = await _db.Table<DailyProgress>().ToListAsync();
+        if (!all.Any()) return null;
+        var pending = all.Where(x => x.CurrentCount < x.TargetForToday).ToList();
+        var candidates = pending.Any() ? pending : all;
+        var rnd = new Random();
+        return candidates[rnd.Next(candidates.Count)];
+    }
+
+    public async Task<DailyProgress> GetTaskProgress(Guid taskId) =>
+        await _db.Table<DailyProgress>().Where(p => p.TaskId == taskId).FirstOrDefaultAsync();
+
+    public async Task<TaskItem> GetTaskInfoAsync(Guid id) =>
+        await _db.FindAsync<TaskItem>(id.ToString());  // FindAsync использует string для Guid
+
+    public async Task IncrementProgressAsync(DailyProgress progress)
+    {
+        progress.CurrentCount++;
+        await _db.UpdateAsync(progress);
+        await LogTimeActivity();
+    }
+
+    private async Task LogTimeActivity()
+    {
+        var key = DateTime.Today.ToString("yyyy-MM-dd");
+        var hour = DateTime.Now.Hour;
+        var record = await _db.FindAsync<TimeHistory>(key);
+        int[] hours = new int[24];
+        if (record != null)
+            hours = JsonSerializer.Deserialize<int[]>(record.HourlyDataJson) ?? new int[24];
+        else
+            record = new TimeHistory { DateKey = key };
+        hours[hour]++;
+        record.HourlyDataJson = JsonSerializer.Serialize(hours);
+        await _db.InsertOrReplaceAsync(record);
+    }
+
+    public async Task<(int current, int total)> GetTotalStatsAsync()
+    {
+        var all = await GetDailyProgressAsync();
+        return (all.Sum(x => x.CurrentCount), all.Sum(x => x.TargetForToday));
+    }
+
+    public async Task<int[]> GetHourlyStatsLast30Days()
+    {
+        var stats = new int[24];
+        var history = await _db.Table<TimeHistory>().ToListAsync();
+        foreach (var day in history)
+        {
+            var dayHours = JsonSerializer.Deserialize<int[]>(day.HourlyDataJson);
+            for (int i = 0; i < 24; i++) stats[i] += dayHours[i];
+        }
+        return stats;
+    }
+
+    public async Task<List<TaskItem>> GetActiveTasksAsync() =>
+        await _db.QueryAsync<TaskItem>("SELECT * FROM TaskItem WHERE IsActive = 1");
+
+    public async Task SaveTaskAsync(TaskItem item)
+    {
+        await _db.InsertOrReplaceAsync(item);
+        await CheckAndResetDay();  // Добавляем DailyProgress для новой задачи
+    }
+
+    public async Task SoftDeleteTaskAsync(Guid id)
+    {
+        var item = await _db.FindAsync<TaskItem>(id.ToString());
+        if (item != null)
+        {
+            item.IsActive = false;
+            await _db.UpdateAsync(item);
+
+            // Удаляем DailyProgress за сегодня (остальные остаются как история)
+            await _db.ExecuteAsync("DELETE FROM DailyProgress WHERE TaskId = ? AND DateStr = ?", id, DateTime.Today.ToString("yyyy-MM-dd"));
+        }
+    }
+
+    public async Task CleanUpAsync()
+    {
+        await _db.ExecuteAsync("DELETE FROM TaskItem WHERE IsActive = 0");
+
+        await _db.ExecuteAsync(@"
+            DELETE FROM DailyProgress
+            WHERE TaskId NOT IN (SELECT Id FROM TaskItem)
+        ");
+    }
+
+    public async Task<List<DailyProgress>> GetDailyProgressAsync() =>
+        await _db.Table<DailyProgress>().ToListAsync();
+}
+
+
+==============================================================================
+// FILE: Services/INotificationManager.cs
+==============================================================================
+namespace MicroTracker.Services;
+public interface INotificationManager
+{
+    void StartOrUpdateService(int current, int total);
+    void StopService();
+}
+
+
+
+==============================================================================
+// FILE: Static/ExceptionHandling.cs
+==============================================================================
+﻿using Android.Security.Keystore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace MicroTracker.Static
+{
+    public class ExceptionHandling
+    {
+        public static Action<Exception> Handler = (Exception ex) =>
+        {
+
+            System.Diagnostics.Debug.WriteLine("Unroll:" + ex.Message);
+            while (ex.InnerException != null)
+            {
+                System.Diagnostics.Debug.WriteLine("\tCaused by:" + ex.InnerException.Message);
+                ex = ex.InnerException;
+            }
+            var tr = new System.Diagnostics.StackTrace(ex);
+            System.Diagnostics.Debug.WriteLine("Trace:");
+            foreach (var frame in tr.GetFrames())
+            {
+                System.Diagnostics.Debug.WriteLine("\t" + frame.ToString());
+            }
+        };
+
+        public static void RunWrapped(Action a)
+        {
+            try
+            {
+                a();
+            }
+            catch (Exception ex)
+            {
+                Handler(ex);
+            }
+        }
+    }
+}
+
+
+
+==============================================================================
+// FILE: ViewModels/MainViewModel.cs
+==============================================================================
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using MicroTracker.Models;
+using MicroTracker.Services;
+namespace MicroTracker.ViewModels;
+public partial class MainViewModel : ObservableObject
+{
+    private readonly DatabaseService _db;
+    private readonly INotificationManager _notify;
+    [ObservableProperty] private string taskTitle = "Загрузка...";
+    [ObservableProperty] private string progressText;
+    [ObservableProperty] private string imagePath;
+    [ObservableProperty] private bool hasActiveTask;
+    private DailyProgress _currentProgress;
+    public MainViewModel(DatabaseService db, INotificationManager notify)
+    {
+        _db = db;
+        _notify = notify;
+        WeakReferenceMessenger.Default.Register<string, string>(this, "Refresh", async (r, m) => await LoadRandomTask());
+        WeakReferenceMessenger.Default.Register<string, string>(this, "SelectTask", async (r, id) => await LoadSpecificTask(id));
+    }
+
+    private async Task LoadSpecificTask(string taskId_)
+    {
+        if (Guid.TryParse(taskId_, out var taskId))
+        {
+            await _db.InitAsync();
+            var progress = await _db.GetTaskProgress(taskId);
+            if (progress != null)
+            {
+                _currentProgress = progress;
+                var info = await _db.GetTaskInfoAsync(taskId);
+                TaskTitle = info.Title;
+                ImagePath = info.ImagePath;
+                ProgressText = $"{progress.CurrentCount} / {progress.TargetForToday}";
+                HasActiveTask = true;
+            }
+            await UpdateService();
+        }
+    }
+    [RelayCommand]
+    public async Task LoadRandomTask()
+    {
+        await _db.InitAsync();
+        _currentProgress = await _db.GetRandomTaskAsync();
+        if (_currentProgress != null)
+        {
+            var info = await _db.GetTaskInfoAsync(_currentProgress.TaskId);
+            TaskTitle = info.Title;
+            ImagePath = info.ImagePath;
+            ProgressText = $"{_currentProgress.CurrentCount} / {_currentProgress.TargetForToday}";
+            HasActiveTask = true;
+        }
+        else
+        {
+            TaskTitle = "Нет задач";
+            ProgressText = "Добавьте задачи в меню";
+            ImagePath = null; // Можно поставить картинку-заглушку
+            HasActiveTask = false;
+        }
+       
+        await UpdateService();
+    }
+    [RelayCommand]
+    public async Task PerformTask()
+    {
+        if (_currentProgress == null) return;
+        await _db.IncrementProgressAsync(_currentProgress);
+       
+        // Вибрация для тактильного отклика
+        try { HapticFeedback.Perform(HapticFeedbackType.Click); } catch { }
+        // Обновляем UI
+        ProgressText = $"{_currentProgress.CurrentCount} / {_currentProgress.TargetForToday}";
+       
+        // Обновляем сервис
+        await UpdateService();
+        // Если выполнено, меняем задачу
+        if (_currentProgress.CurrentCount % _currentProgress.TargetForToday == 0)
+        {
+            await LoadRandomTask();
+        }
+    }
+    private async Task UpdateService()
+    {
+        Static.ExceptionHandling.RunWrapped(async () =>
+        {
+            var stats = await _db.GetTotalStatsAsync();
+            _notify.StartOrUpdateService(stats.current, stats.total);
+        });
+    }
+}
+
+
+
+==============================================================================
+// FILE: ViewModels/SettingsViewModel.cs
+==============================================================================
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MicroTracker.Services;
+namespace MicroTracker.ViewModels;
+public partial class SettingsViewModel : ObservableObject
+{
+    private readonly INotificationManager _notify;
+    private readonly DatabaseService _db;
+    public SettingsViewModel(DatabaseService db, INotificationManager notify)
+    {
+        _db = db;
+        _notify = notify;
+    }
+    [RelayCommand]
+    public void StopService()
+    {
+        _notify?.StopService();
+        Application.Current.Quit();
+    }
+    [RelayCommand]
+    public async Task CleanData()
+    {
+        await _db.CleanUpAsync();
+        await Application.Current.MainPage.DisplayAlert("Готово", "Мусор удален", "OK");
+    }
+}
+
+
+
+==============================================================================
+// FILE: ViewModels/StatsViewModel.cs
+==============================================================================
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using MicroTracker.Models;
+using MicroTracker.Services;
+
+namespace MicroTracker.ViewModels;
+public partial class StatsViewModel : ObservableObject
+{
+    private readonly DatabaseService _db;
+    [ObservableProperty] private ObservableCollection<TodayTaskProgress> todayTasks;  // Если используете с названиями
+    [ObservableProperty] private ObservableCollection<ChartBar> hourlyChart;  // Теперь для квадратиков
+    [ObservableProperty] private string efficiencyText;
+
+    public StatsViewModel(DatabaseService db)
+    {
+        _db = db;
+        TodayTasks = new();
+        HourlyChart = new();
+    }
+
+    [RelayCommand]
+    public async Task LoadStats()
+    {
+        var progress = await _db.GetDailyProgressAsync();
+        var tasks = await _db.GetActiveTasksAsync();
+        var taskDict = tasks.ToDictionary(t => t.Id, t => t.Title ?? "Без названия");
+
+        var list = progress.Select(p => new TodayTaskProgress
+        {
+            Title = taskDict.GetValueOrDefault(p.TaskId, "Неизвестно"),
+            Current = p.CurrentCount,
+            Target = p.TargetForToday,
+            TaskId = p.TaskId  // Добавили для тапа
+        }).ToList();
+
+        TodayTasks = new ObservableCollection<TodayTaskProgress>(list);
+
+        var (curr, total) = await _db.GetTotalStatsAsync();
+        double eff = total > 0 ? (double)curr / total * 100 : 0;
+        EfficiencyText = $"{eff:F1}%";
+
+        // Heatmap: 24 часа, яркость по активности
+        var hours = await _db.GetHourlyStatsLast30Days();
+        var max = hours.Max() > 0 ? hours.Max() : 1;
+        var charts = new List<ChartBar>();
+        for (int i = 0; i < 24; i++)
+        {
+            double alpha = (hours[i] / (double)max) * 0.8 + 0.2;  // От 0.2 до 1.0
+            charts.Add(new ChartBar
+            {
+                Value = hours[i],
+                Color = Color.FromArgb("#008000").WithAlpha((float)alpha)
+            });
+        }
+        HourlyChart = new ObservableCollection<ChartBar>(charts);
+    }
+
+    [RelayCommand]
+    public void SelectTask(TodayTaskProgress progress)
+    {
+        WeakReferenceMessenger.Default.Send<string, string>(progress.TaskId.ToString(), "SelectTask");
+    }
+}
+
+
+==============================================================================
+// FILE: ViewModels/TasksViewModel.cs
+==============================================================================
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MicroTracker.Models;
+using MicroTracker.Services;
+using CommunityToolkit.Mvvm.Messaging;
+namespace MicroTracker.ViewModels;
+public partial class TasksViewModel : ObservableObject
+{
+    private readonly DatabaseService _db;
+    [ObservableProperty] ObservableCollection<TaskItem> tasks;
+   
+    // Поля ввода
+    [ObservableProperty] string newTitle;
+    [ObservableProperty] string newTarget;
+    [ObservableProperty] string newImagePath;
+    [ObservableProperty] private Guid? editingTaskId;
+    [ObservableProperty] private string addButtonText = "Добавить задачу";
+
+    // В конструкторе
+    public TasksViewModel(DatabaseService db)
+    {
+        _db = db;
+        Tasks = new();
+    }
+
+    // В AddTask (теперь SaveTask)
+    [RelayCommand]
+    public async Task SaveTask()
+    {
+        if (string.IsNullOrWhiteSpace(NewTitle) || !int.TryParse(NewTarget, out int target))
+            return;
+
+        var task = EditingTaskId.HasValue
+            ? await _db.GetTaskInfoAsync(EditingTaskId.Value)
+            : new TaskItem();
+
+        task.Title = NewTitle;
+        task.DailyTarget = target;
+        task.ImagePath = NewImagePath;
+
+        await _db.SaveTaskAsync(task);
+
+        NewTitle = string.Empty;
+        NewTarget = string.Empty;
+        NewImagePath = null;
+        EditingTaskId = null;
+        AddButtonText = "Добавить задачу";
+
+        await LoadTasks();
+        WeakReferenceMessenger.Default.Send("Refresh", "Refresh");
+    }
+
+    [RelayCommand]
+    public async Task EditTask(TaskItem task)
+    {
+        NewTitle = task.Title;
+        NewTarget = task.DailyTarget.ToString();
+        NewImagePath = task.ImagePath;
+        EditingTaskId = task.Id;
+        AddButtonText = "Сохранить изменения";
+    }
+    [RelayCommand]
+    public async Task LoadTasks()
+    {
+        var data = await _db.GetActiveTasksAsync();
+        Tasks = new ObservableCollection<TaskItem>(data);
+    }
+    [RelayCommand]
+    public async Task PickImage()
+    {
+        var result = await FilePicker.Default.PickAsync(new PickOptions
+        {
+            PickerTitle = "Выберите картинку",
+            FileTypes = FilePickerFileType.Images
+        });
+        if (result != null)
+            NewImagePath = result.FullPath;
+    }
+    [RelayCommand]
+    public async Task AddTask()
+    {
+        if (string.IsNullOrWhiteSpace(NewTitle) || !int.TryParse(NewTarget, out int target))
+            return;
+        var task = new TaskItem
+        {
+            Title = NewTitle,
+            DailyTarget = target,
+            ImagePath = NewImagePath
+        };
+        await _db.SaveTaskAsync(task);
+       
+        // Очистка
+        NewTitle = string.Empty;
+        NewTarget = string.Empty;
+        NewImagePath = null;
+        await LoadTasks();
+        // Сигнал главной странице обновиться
+        WeakReferenceMessenger.Default.Send("Refresh", "Refresh");
+    }
+    [RelayCommand]
+    public async Task DeleteTask(TaskItem task)
+    {
+        await _db.SoftDeleteTaskAsync(task.Id);
+        Tasks.Remove(task);
+        WeakReferenceMessenger.Default.Send("Refresh", "Refresh");
+    }
+}
+
+
+
+==============================================================================
+// FILE: Views/MainPage.xaml
+==============================================================================
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MicroTracker.ViewModels"
+             x:Class="MicroTracker.Views.MainPage"
+             BackgroundColor="{StaticResource BackgroundDark}"
+             Title="MicroTracker">
+    <Grid>
+        <!-- Фоновая картинка -->
+        <Image Source="{Binding ImagePath}" Aspect="AspectFill" Opacity="0.5"/>
+       
+        <!-- Градиент затемнения -->
+        <BoxView Color="Black" Opacity="0.7"/>
+        <VerticalStackLayout VerticalOptions="Center" Spacing="30" Padding="20">
+
+            <Label Text="{Binding TaskTitle}"
+               TextColor="{StaticResource TextWhite}"
+               FontSize="40"
+               FontAttributes="Bold"
+               HorizontalTextAlignment="Center"/>
+            <Label Text="{Binding ProgressText}"
+               TextColor="{StaticResource Secondary}"
+               FontSize="30"
+               HorizontalTextAlignment="Center"/>
+            <Button Text="+"
+                Command="{Binding PerformTaskCommand}"
+                WidthRequest="120"
+                HeightRequest="120"
+                CornerRadius="60"
+                FontSize="60"
+                BackgroundColor="{StaticResource Primary}"
+                TextColor="{StaticResource TextWhite}"
+                FontAttributes="Bold"
+                HorizontalOptions="Center"
+                IsEnabled="{Binding HasActiveTask}"/>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>
+
+
+
+==============================================================================
+// FILE: Views/MainPage.xaml.cs
+==============================================================================
+using MicroTracker.ViewModels;
+
+namespace MicroTracker.Views;
+public partial class MainPage : ContentPage
+{
+    private MainViewModel _vm;
+    public MainPage(MainViewModel vm)
+    {
+        InitializeComponent();
+        BindingContext = _vm = vm;
+    }
+    protected override async void OnAppearing()
+    {
+        Static.ExceptionHandling.RunWrapped(async () =>
+        {
+            base.OnAppearing();
+            await _vm.LoadRandomTaskCommand.ExecuteAsync(null);
+        });
+    }
+}
+
+
+
+==============================================================================
+// FILE: Views/SettingsPage.xaml
+==============================================================================
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MicroTracker.Views.SettingsPage"
+             xmlns:vm="clr-namespace:MicroTracker.ViewModels"
+             BackgroundColor="{StaticResource BackgroundDark}"
+             Title="Параметры">
+   
+    <VerticalStackLayout Padding="20" Spacing="20" VerticalOptions="Center">
+        <Button Text="Очистить удаленные" Command="{Binding CleanDataCommand}" BackgroundColor="#333"/>
+        <Button Text="Выключить и выйти" Command="{Binding StopServiceCommand}" BackgroundColor="DarkRed"/>
+    </VerticalStackLayout>
+</ContentPage>
+
+
+
+==============================================================================
+// FILE: Views/SettingsPage.xaml.cs
+==============================================================================
+using MicroTracker.ViewModels;
+
+namespace MicroTracker.Views;
+public partial class SettingsPage : ContentPage
+{
+    private SettingsViewModel _vm;
+    public SettingsPage(SettingsViewModel vm)
+    {
+        InitializeComponent();
+        BindingContext = _vm = vm;
+    }
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        // No load command needed, as per VM
+    }
+}
+
+
+
+==============================================================================
+// FILE: Views/StatsPage.xaml
+==============================================================================
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MicroTracker.Views.StatsPage"
+             xmlns:vm="clr-namespace:MicroTracker.ViewModels"
+             BackgroundColor="{StaticResource BackgroundDark}"
+             Title="Статистика">
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="20">
+           
+            <Label Text="Эффективность" TextColor="{StaticResource Secondary}" FontSize="20"/>
+            <Label Text="{Binding EfficiencyText}" TextColor="White" FontSize="50" FontAttributes="Bold"/>
+            <Label Text="Активность по часам (30 дней)" TextColor="{StaticResource Secondary}" FontSize="18" Margin="0,20,0,0"/>
+
+            <!-- Span=6 означает 6 колонок. Ряды создадутся автоматически -->
+            <CollectionView ItemsSource="{Binding HourlyChart}" 
+                HeightRequest="160"
+                SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <GridItemsLayout Orientation="Vertical" 
+                         Span="6" 
+                         VerticalItemSpacing="5" 
+                         HorizontalItemSpacing="5" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <!-- Контейнер для центрирования, если BoxView меньше ячейки -->
+                        <ContentView>
+                            <BoxView Color="{Binding Color}" 
+                         WidthRequest="20" 
+                         HeightRequest="20" 
+                         HorizontalOptions="Center" 
+                         VerticalOptions="Center"
+                         CornerRadius="4"/>
+                        </ContentView>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Label Text="Сегодня" TextColor="{StaticResource Secondary}" FontSize="18" Margin="0,20,0,0"/>
+            <CollectionView ItemsSource="{Binding TodayTasks}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Stroke="{StaticResource Primary}" BackgroundColor="Transparent" Padding="10" Margin="0,5">
+                            <Grid ColumnDefinitions="*, Auto, Auto">
+                                <Label Text="{Binding Title}" TextColor="{StaticResource TextWhite}" FontAttributes="Bold"/>
+                                <Label Grid.Column="1" Text="{Binding Current, StringFormat='{0}'}" TextColor="{StaticResource TextWhite}" />
+                                <Label Grid.Column="2" Text="{Binding Target, StringFormat=' / {0}'}" TextColor="{StaticResource Gray400}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
+
+
+
+==============================================================================
+// FILE: Views/StatsPage.xaml.cs
+==============================================================================
+using MicroTracker.ViewModels;
+
+namespace MicroTracker.Views;
+public partial class StatsPage : ContentPage
+{
+    private StatsViewModel _vm;
+    public StatsPage(StatsViewModel vm)
+    {
+        InitializeComponent();
+        BindingContext = _vm = vm;
+    }
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _vm.LoadStatsCommand.ExecuteAsync(null);
+    }
+}
+
+
+
+==============================================================================
+// FILE: Views/TasksPage.xaml
+==============================================================================
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MicroTracker.Views.TasksPage"
+             xmlns:vm="clr-namespace:MicroTracker.ViewModels"
+             BackgroundColor="{StaticResource BackgroundDark}"
+             Title="Редактор">
+    <Grid RowDefinitions="Auto, *">
+        <!-- Форма добавления -->
+        <VerticalStackLayout Padding="15" Spacing="10" BackgroundColor="#111111">
+            <Entry Placeholder="Название" Text="{Binding NewTitle}" TextColor="White" PlaceholderColor="Gray"/>
+            <Grid ColumnDefinitions="*, Auto">
+                <Entry Placeholder="Цель (число)" Keyboard="Numeric" Text="{Binding NewTarget}" TextColor="White" PlaceholderColor="Gray"/>
+                <Button Grid.Column="1" Text="Фото" Command="{Binding PickImageCommand}" BackgroundColor="#333"/>
+            </Grid>
+            <Label Text="{Binding NewImagePath}" FontSize="10" TextColor="Gray" LineBreakMode="TailTruncation"/>
+            <Button Text="{Binding AddButtonText}" Command="{Binding SaveTaskCommand}" BackgroundColor="{StaticResource Primary}"/>
+        </VerticalStackLayout>
+        <!-- Список -->
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Tasks}" Margin="10">
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Grid ColumnDefinitions="Auto, *, Auto" Padding="10" ColumnSpacing="10">
+                        <Image Source="{Binding ImagePath}" WidthRequest="50" HeightRequest="50" Aspect="AspectFill"/>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                            <Label Text="{Binding Title}" TextColor="White" FontSize="18"/>
+                            <Label Text="{Binding DailyTarget, StringFormat='Цель: {0}'}" TextColor="Gray"/>
+                        </VerticalStackLayout>
+                        <Button Grid.Column="2" Text="Edit" Command="{Binding Source={RelativeSource AncestorType={x:Type vm:TasksViewModel}}, Path=EditTaskCommand}" CommandParameter="{Binding .}" BackgroundColor="Blue" WidthRequest="40"/>
+                        <Button Grid.Column="3" Text="-" Command="{Binding Source={RelativeSource AncestorType={x:Type vm:TasksViewModel}}, Path=DeleteTaskCommand}" CommandParameter="{Binding .}" BackgroundColor="DarkRed" WidthRequest="40"/>
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>
+
+
+
+==============================================================================
+// FILE: Views/TasksPage.xaml.cs
+==============================================================================
+using MicroTracker.ViewModels;
+
+namespace MicroTracker.Views;
+public partial class TasksPage : ContentPage
+{
+    private TasksViewModel _vm;
+    public TasksPage(TasksViewModel vm)
+    {
+        InitializeComponent();
+        BindingContext = _vm = vm;
+    }
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await _vm.LoadTasksCommand.ExecuteAsync(null);
+    }
+}
+
+
+
