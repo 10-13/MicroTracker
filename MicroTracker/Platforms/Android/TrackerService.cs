@@ -29,7 +29,7 @@ public class TrackerService : Service
        
         // Меняем текст при перевыполнении
         string contentText = $"Выполнено: {current} из {total}";
-        if (current > total) contentText += " (Перевыполнение!)";
+        if (current > total) contentText += " (Cool!)";
         var builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .SetContentTitle("MicroTracker")
             .SetContentText(contentText)

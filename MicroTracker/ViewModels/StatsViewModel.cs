@@ -82,8 +82,7 @@ public partial class StatsViewModel : ObservableObject
     private async Task LoadLiveSection()
     {
         // --- А. Прогресс и эффективность ---
-        var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
-        List<Models.DailyProgress> todayData = (await _db.GetDailyProgressAsync()).Where(a => a.DateStr == todayStr).ToList();
+        List<Models.DailyProgress> todayData = await _db.GetDailyProgressAsync();
 
         var tasks = await _db.GetActiveTasksAsync();
         var taskDict = tasks.ToDictionary(t => t.Id, t => t.Title ?? "Без названия");

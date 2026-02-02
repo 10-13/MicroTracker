@@ -492,6 +492,8 @@ public class DatabaseService
 
     #endregion
 
-    public async Task<List<DailyProgress>> GetDailyProgressAsync() =>
-        await _db.Table<DailyProgress>().ToListAsync();
+    public async Task<List<DailyProgress>> GetDailyProgressAsync() {
+        var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+        return await _db.Table<DailyProgress>().Where(a=>a.DateStr == todayStr).ToListAsync();
+    }
 }
