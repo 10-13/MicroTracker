@@ -439,10 +439,6 @@ public class DatabaseService
         {
             var result = await FilePicker.Default.PickAsync(new PickOptions
             {
-                FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
-                {
-                    { DevicePlatform.Android, new[] { ".db3" } }
-                }),
                 PickerTitle = "Выберите файл базы данных (.db3)"
             });
 
